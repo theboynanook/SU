@@ -1,6 +1,6 @@
 {
-  "name": "Inventory Investigation",
-  "short_name": "Inventory",
+  "name": "SU",
+  "short_name": "SU",
   "description": "Warehouse inventory suspense investigation workbench",
   "start_url": "./index.html",
   "scope": "./",
