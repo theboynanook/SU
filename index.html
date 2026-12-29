@@ -1,0 +1,2134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inventory Investigation</title>
+  <meta name="theme-color" content="#18181b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./icon-192.png">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800&display=swap');
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    body::-webkit-scrollbar,
+    html::-webkit-scrollbar {
+      display: none;
+    }
+    html {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* High-Contrast Black & White Screen Mode */
+    body.hc-bw {
+      background: #ffffff !important;
+      color: #000000 !important;
+    }
+    body.hc-bw .hc-header {
+      background: #000000 !important;
+      background-image: none !important;
+      color: #ffffff !important;
+      border-bottom: 4px solid #000000 !important;
+    }
+    body.hc-bw .hc-surface,
+    body.hc-bw .card-surface,
+    body.hc-bw .card-body {
+      background: #ffffff !important;
+      color: #000000 !important;
+      border-color: #000000 !important;
+      box-shadow: none !important;
+    }
+    body.hc-bw .card-head {
+      background: #000000 !important;
+      color: #ffffff !important;
+    }
+    body.hc-bw .card-head small {
+      color: #e5e5e5 !important;
+    }
+    body.hc-bw .entry-item {
+      background: #ffffff !important;
+      border: 1.5px solid #000000 !important;
+      color: #000000 !important;
+    }
+    body.hc-bw .hc-btn {
+      background: #000000 !important;
+      color: #ffffff !important;
+      border: 2px solid #000000 !important;
+    }
+    body.hc-bw .hc-btn-secondary {
+      background: #ffffff !important;
+      color: #000000 !important;
+      border: 2px solid #000000 !important;
+    }
+    body.hc-bw .status-tag,
+    body.hc-bw .lot-badge {
+      background: #ffffff !important;
+      color: #000000 !important;
+      border: 2px solid #000000 !important;
+    }
+
+    /* Smooth Toast Animation */
+    @keyframes slideInUp {
+      from {
+        transform: translateY(16px);
+        opacity: 0;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+    .toast-enter {
+      animation: slideInUp 0.2s ease-out forwards;
+    }
+
+    /* Animated Moving Pattern Background for Header */
+    @keyframes movePattern {
+      0% {
+        background-position: 0 0;
+      }
+      100% {
+        background-position: 56px 56px;
+      }
+    }
+    .moving-header-bg {
+      background-color: #f0f9ff;
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(13, 148, 136, 0.08),
+        rgba(13, 148, 136, 0.08) 14px,
+        rgba(20, 107, 145, 0.04) 14px,
+        rgba(20, 107, 145, 0.04) 28px
+      );
+      background-size: 56px 56px;
+      animation: movePattern 6s linear infinite;
+    }
+    body.hc-bw .hc-title {
+      background: none !important;
+      -webkit-text-fill-color: #ffffff !important;
+      color: #ffffff !important;
+    }
+   .card-surface{position:relative}.resolved-cover{position:absolute;inset:0;background:rgba(16,145,75,.91);color:white;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center}.resolved-cover strong{font-size:clamp(1.6rem,3vw,2.4rem);letter-spacing:.08em}.resolved-cover .check{font-size:4.5rem;line-height:1;font-weight:900}.resolved-cover button{background:white;color:#086638;border:2px solid white;border-radius:9px;padding:8px 16px;font-weight:800;cursor:pointer}.resolved-cover button:focus-visible{outline:3px solid #000}  .copy-lot-btn{display:inline-flex;align-items:center;justify-content:center;border:0!important;box-shadow:none!important;border-radius:4px;background:transparent!important;color:inherit;min-width:23px;min-height:23px;cursor:pointer;padding:2px;vertical-align:middle}.copy-lot-btn:hover{opacity:.65}.copy-lot-btn:focus-visible{outline:2px solid currentColor;outline-offset:2px} </style>
+<style>
+/* Explicit widths even when utility CSS is unavailable */
+.export-controls-stack {display:flex !important;flex-direction:column !important;gap:10px;width:100%;}
+.export-controls-stack > label,.export-controls-stack > button {display:block !important;width:100% !important;max-width:none !important;min-width:0;box-sizing:border-box;}
+.export-controls-stack select {display:block !important;width:100% !important;max-width:none !important;box-sizing:border-box;min-height:42px;}
+.export-controls-stack > button {min-height:42px;}
+</style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen antialiased">
+
+  <!-- Main Application Shell -->
+  <div id="appShell">
+
+    <!-- Header -->
+    <header class="hc-header relative text-white overflow-hidden">
+      <div class="bg-zinc-900 px-4 sm:px-6 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-lg border-2 border-white flex items-center justify-center bg-zinc-950/60">
+            <span class="text-white font-extrabold text-sm tracking-tight leading-none">SU</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="fullscreenBtn" type="button" title="Toggle fullscreen" aria-label="Toggle fullscreen" class="w-9 h-9 rounded-lg flex items-center justify-center bg-zinc-800 hover:bg-zinc-700 text-white border border-zinc-700 transition cursor-pointer">
+            <svg id="fullscreenIconEnter" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4" />
+            </svg>
+            <svg id="fullscreenIconExit" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+            </svg>
+          </button>
+          <button id="settingsBtn" type="button" class="px-3.5 py-2 rounded-lg text-xs font-bold tracking-wider uppercase bg-zinc-800 hover:bg-zinc-700 text-white border border-zinc-700 shadow-sm transition cursor-pointer">
+            &#9776; Menu
+          </button>
+        </div>
+      </div>
+      <div class="grid grid-cols-3 text-center">
+        <div class="bg-red-700 py-3 px-2 flex flex-col items-center justify-center">
+          <strong id="barLocate" class="text-2xl sm:text-3xl font-extrabold leading-none">0</strong>
+          <span class="text-[11px] font-bold uppercase tracking-wider opacity-90 mt-1">Missing</span>
+        </div>
+        <div class="bg-amber-400 text-slate-950 py-3 px-2 flex flex-col items-center justify-center">
+          <strong id="barChanges" class="text-2xl sm:text-3xl font-extrabold leading-none">0</strong>
+          <span class="text-[11px] font-bold uppercase tracking-wider opacity-90 mt-1">Changed</span>
+        </div>
+        <div class="bg-emerald-700 py-3 px-2 flex flex-col items-center justify-center">
+          <strong id="barAdditions" class="text-2xl sm:text-3xl font-extrabold leading-none">0</strong>
+          <span class="text-[11px] font-bold uppercase tracking-wider opacity-90 mt-1">Additions</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-4 pb-20 space-y-5">
+
+      <!-- Toolbar -->
+      <section class="hc-surface bg-white border border-slate-200 rounded-xl shadow-sm border-t-4 border-t-teal-600 overflow-hidden">
+        <button id="toolbarToggleBtn" type="button" aria-expanded="false" aria-controls="toolbarBody" class="w-full px-4 py-2.5 flex items-center justify-between text-left hover:bg-slate-50 transition cursor-pointer">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-600">Options</span>
+          <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+            <span id="toolbarToggleLabel">Show</span>
+            <svg id="toolbarToggleIcon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 transition-transform duration-200 rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
+            </svg>
+          </span>
+        </button>
+
+        <div id="toolbarBody" class="hidden px-4 pb-4 pt-1 border-t border-slate-100">
+
+          <div class="flex flex-wrap gap-3 items-end mb-4">
+<label class="flex flex-col gap-1 text-xs font-bold text-slate-600">View<select id="viewMode" class="px-3 py-2 border rounded-lg bg-white text-slate-900"><option value="cards">Cards</option><option value="list">List</option></select></label>
+<label class="flex flex-col gap-1 text-xs font-bold text-slate-600">Sort by<select id="sortBy" class="px-3 py-2 border rounded-lg bg-white text-slate-900"><option value="objective">Objective (Red, Yellow, Green)</option><option value="plate">From Plate</option><option value="assignee">Assignee</option><option value="status">Status</option><option value="location">Last Known Location</option><option value="customer">Customer</option><option value="item">Item Number</option><option value="masterPallet">Master Pallet Label</option></select></label>
+<label class="flex flex-col gap-1 text-xs font-bold text-slate-600">Order<select id="sortOrder" class="px-3 py-2 border rounded-lg bg-white text-slate-900"><option value="asc">Ascending</option><option value="desc">Descending</option></select></label><div id="printQuickActions" class="flex flex-wrap gap-2 items-center justify-end ml-auto"><button type="button" id="quickPrintBtn" style="background:#146b91;color:white;border:0;border-radius:10px;padding:10px 18px;font-weight:700;cursor:pointer">Print / Save as PDF</button></div>
+</div><div class="flex flex-wrap items-end gap-3">
+            <label class="flex flex-col gap-1 text-xs font-bold text-slate-600 flex-1 min-w-[180px]">
+              Search
+              <input id="search" type="text" placeholder="Plate, item, customer, lot..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-normal text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+            </label>
+
+            <label class="flex flex-col gap-1 text-xs font-bold text-slate-600 min-w-[130px]">
+              Objective
+              <select id="type" class="hidden">
+                <option value="">All</option>
+                <option value="Missing">Missing</option>
+                <option value="Addition">Addition</option>
+                <option value="Changed">Changed</option>
+                <option value="Review">Review</option>
+              </select>
+              <button id="typeBtn" type="button" data-select-trigger="type" class="w-full inline-flex items-center justify-between gap-2 px-3 py-2 border border-slate-300 rounded-lg text-sm font-semibold text-slate-800 bg-slate-50 hover:bg-white hover:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 transition cursor-pointer">
+                <span id="typeBtnLabel" class="truncate">All</span>
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+            </label>
+
+            <label class="flex flex-col gap-1 text-xs font-bold text-slate-600 min-w-[135px]">
+              Status
+              <select id="filter" class="hidden">
+                <option value="">All</option>
+                <option value="Open">Open</option>
+                <option value="Investigating">Investigating</option>
+                <option value="Waiting">Waiting</option>
+                <option value="Resolved">Resolved</option>
+              </select>
+              <button id="filterBtn" type="button" data-select-trigger="filter" class="w-full inline-flex items-center justify-between gap-2 px-3 py-2 border border-slate-300 rounded-lg text-sm font-semibold text-slate-800 bg-slate-50 hover:bg-white hover:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 transition cursor-pointer">
+                <span id="filterBtnLabel" class="truncate">All</span>
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+            </label>
+
+            <label class="flex flex-col gap-1 text-xs font-bold text-slate-600">Assignee<select id="assigneeFilter" aria-label="Filter by assignee" class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"><option value="">All assignees</option><option value="__unassigned__">Unassigned</option></select></label><button id="completed" type="button" class="hc-btn-secondary px-3.5 py-2 rounded-lg text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition cursor-pointer">
+              Hide resolved
+            </button>
+
+            <div class="flex items-end gap-2 sm:ml-auto border-t sm:border-t-0 sm:border-l border-slate-200 pt-3 sm:pt-0 sm:pl-3 w-full sm:w-auto">
+              <label class="flex flex-col gap-1 text-xs font-bold text-slate-600 flex-1 sm:w-44">
+                Assign all shown
+                <select id="bulkOwner" class="hidden">
+                  <option value="">Unassigned</option>
+                </select>
+                <button id="bulkOwnerBtn" type="button" data-select-trigger="bulkOwner" class="w-full inline-flex items-center justify-between gap-2 pl-3 pr-2.5 py-2 border border-slate-300 rounded-lg text-sm font-semibold text-slate-800 bg-slate-50 hover:bg-white hover:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:bg-white transition cursor-pointer">
+                  <span id="bulkOwnerBtnLabel" class="truncate">Unassigned</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+              </label>
+              <button id="assignAllBtn" type="button" class="hc-btn px-3.5 py-2 rounded-lg text-sm font-semibold bg-[#146b91] hover:bg-[#0e5675] text-white transition cursor-pointer shrink-0">
+                Assign
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Card Grid -->
+      <section id="cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></section><section id="listView" class="hidden space-y-2"></section>
+
+      <!-- Empty State -->
+      <section id="empty" class="hidden hc-surface bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center space-y-2">
+        <p class="text-base font-bold text-slate-700">No license plate groups match your current filters</p>
+        <p class="text-sm text-slate-500">Try clearing your search, changing the filters, or importing a new spreadsheet from Menu.</p>
+      </section>
+
+    </main>
+
+    <!-- Fixed Dark Grey Footer Status Bar -->
+    <footer class="fixed bottom-0 left-0 right-0 z-30 bg-zinc-900 text-white py-3.5 px-4 sm:px-6 border-t border-zinc-800 shadow-lg">
+      <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+        <p id="message" class="text-xs sm:text-sm font-medium tracking-wide text-zinc-100">Ready</p>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- Investigate Drawer -->
+  <div id="drawerBackdrop" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px] flex justify-end">
+    <aside id="drawerPanel" class="hc-surface bg-white w-full max-w-md h-full shadow-2xl flex flex-col overflow-hidden" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+      <div id="drawerHeader" class="bg-zinc-900 text-white px-5 py-4 flex items-start justify-between gap-3 transition-colors">
+        <div>
+          <p id="drawerLabel" class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">License Plate</p>
+          <h2 id="drawerTitle" class="text-xl font-extrabold tracking-tight leading-tight">SN00000000</h2>
+          <p id="drawerSubtitle" class="text-xs text-zinc-300 mt-0.5"></p>
+        </div>
+        <button id="drawerClose" type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-300 hover:text-white hover:bg-zinc-800 transition cursor-pointer" aria-label="Close drawer">&times;</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto flex-1 space-y-5">
+        <!-- License Plate QR Code -->
+        <div class="border-b border-slate-200 pb-4 flex flex-col items-center gap-2 text-center">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500">License Plate QR</p>
+          <div id="drawerQrContainer" class="p-3 bg-white border border-slate-200 rounded-xl shadow-sm inline-flex items-center justify-center"></div>
+          <p id="drawerQrLabel" class="text-xs font-bold text-slate-700 tracking-wide"></p>
+        </div>
+
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Items on License Plate</p>
+          <div id="drawerEntries" class="space-y-2.5"></div>
+        </div>
+
+        <form id="drawerForm" class="space-y-4 border-t border-slate-200 pt-4">
+          <label class="flex flex-col gap-1 text-xs font-bold text-slate-600">
+            Status
+            <select id="dStatus" class="px-3 py-2 border border-slate-300 rounded-lg text-sm font-normal text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="Open">Open</option>
+              <option value="Investigating">Investigating</option>
+              <option value="Waiting">Waiting</option>
+              <option value="Resolved">Resolved</option>
+            </select>
+          </label>
+
+          <label class="flex flex-col gap-1 text-xs font-bold text-slate-600">
+            Last known location
+            <input id="dLocation" type="text" placeholder="e.g. Aisle 4 - Bin B2" class="px-3 py-2 border border-slate-300 rounded-lg text-sm font-normal text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+          </label>
+
+          <label class="flex flex-col gap-1 text-xs font-bold text-slate-600">
+            Owner / Assigned to
+            <input id="dOwner" type="text" list="ownerSuggestions" placeholder="Name..." class="px-3 py-2 border border-slate-300 rounded-lg text-sm font-normal text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+          </label>
+
+          <label class="flex flex-col gap-1 text-xs font-bold text-slate-600">
+            Action
+            <input id="dAction" type="text" placeholder="Next step or resolution..." class="px-3 py-2 border border-slate-300 rounded-lg text-sm font-normal text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+          </label>
+
+          <label class="flex flex-col gap-1 text-xs font-bold text-slate-600">
+            Findings / Notes
+            <textarea id="dNotes" rows="4" placeholder="Record count details, bin checks, or notes..." class="px-3 py-2 border border-slate-300 rounded-lg text-sm font-normal text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+          </label>
+
+          <div class="flex items-center justify-end gap-2 pt-2">
+            <button id="dCancel" type="button" class="hc-btn-secondary px-4 py-2 rounded-lg text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition cursor-pointer">
+              Cancel
+            </button>
+            <button type="submit" class="hc-btn px-4 py-2 rounded-lg text-sm font-semibold bg-[#146b91] hover:bg-[#0e5675] text-white transition cursor-pointer">
+              Save changes
+            </button>
+          </div>
+        </form>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Popup Settings / Menu Modal -->
+  <div id="settingsPanel" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="hc-surface bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+      <!-- Modal Header -->
+      <div class="bg-zinc-900 text-white px-5 py-4 flex items-center justify-between border-b border-zinc-800">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg border-2 border-white flex items-center justify-center bg-zinc-950/60 shrink-0">
+            <span class="text-white font-extrabold text-xs tracking-tight leading-none">SU</span>
+          </div>
+          <div>
+            <h2 id="settingsModalTitle" class="text-sm font-extrabold tracking-wider uppercase leading-tight">Menu &amp; Settings</h2>
+          </div>
+        </div>
+        <button id="settingsCloseBtn" type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-300 hover:text-white hover:bg-zinc-800 transition cursor-pointer text-xl leading-none" aria-label="Close menu">&times;</button>
+      </div>
+
+      <!-- Tab Navigation -->
+      <div class="grid grid-cols-4 bg-slate-100 p-1.5 border-b border-slate-200 gap-1" role="tablist">
+        <button type="button" data-settings-tab="data" class="settings-tab py-1.5 rounded-lg text-xs font-bold transition cursor-pointer bg-white text-slate-900 shadow-sm">
+          Data
+        </button>
+        <button type="button" data-settings-tab="assignees" class="settings-tab py-1.5 rounded-lg text-xs font-bold transition cursor-pointer text-slate-600 hover:text-slate-900">
+          Assignees
+        </button>
+        <button type="button" data-settings-tab="export" class="settings-tab py-1.5 rounded-lg text-xs font-bold transition cursor-pointer text-slate-600 hover:text-slate-900">
+          Export
+        </button>
+        <button type="button" data-settings-tab="display" class="settings-tab py-1.5 rounded-lg text-xs font-bold transition cursor-pointer text-slate-600 hover:text-slate-900">
+          Display
+        </button>
+      </div>
+
+      <!-- Tab Panels -->
+      <div class="p-5 text-sm min-h-[210px]">
+        <!-- Data Tab -->
+        <div data-settings-pane="data" class="space-y-3">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Import Spreadsheet</p>
+          <label class="flex flex-col items-center justify-center gap-1.5 w-full px-4 py-6 rounded-xl border-2 border-dashed border-slate-300 hover:border-teal-500 hover:bg-teal-50/40 text-slate-700 font-semibold cursor-pointer transition text-center">
+            <span class="text-sm font-bold text-slate-800">Click to import Excel / CSV</span>
+            <span class="text-[11px] font-normal text-slate-500">Supports .xlsx, .xls, and .csv files</span>
+            <input id="fileInput" type="file" accept=".xlsx,.xls,.csv" class="hidden">
+          </label>
+          <div class="flex flex-col gap-2 pt-1">
+            <button id="loadSampleBtn" type="button" class="hc-btn-secondary px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition cursor-pointer">
+              Load sample data
+            </button>
+            <button id="clearDataBtn" type="button" class="hc-btn-secondary px-3 py-2.5 rounded-xl text-xs font-bold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 transition cursor-pointer">
+              Clear all data
+            </button>
+          </div>
+        </div>
+
+        <!-- Assignees Tab -->
+        <div data-settings-pane="assignees" class="hidden space-y-3">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Manage Assignees</p>
+          <div class="flex items-center gap-2">
+            <input id="newAssigneeInput" type="text" placeholder="Add new name..." class="flex-1 px-3 py-2 border border-slate-300 rounded-xl text-sm font-normal text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <button id="addAssigneeBtn" type="button" class="hc-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-[#146b91] hover:bg-[#0e5675] text-white transition cursor-pointer shrink-0">
+              Add
+            </button>
+          </div>
+          <div id="assigneeManagerList" class="max-h-44 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl bg-slate-50"></div>
+        </div>
+
+        <!-- Export Tab -->
+        <div data-settings-pane="export" class="hidden space-y-4">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Export for Assignee</p>
+          <label class="flex flex-col gap-1.5 text-xs font-bold text-slate-600">
+            Select assignee
+            <select id="preparedFor" class="hidden">
+              <option value="">All assignees (current view)</option>
+            </select>
+            <button id="preparedForBtn" type="button" data-select-trigger="preparedFor" class="w-full inline-flex items-center justify-between gap-2 pl-3.5 pr-3 py-2.5 border border-slate-300 rounded-xl text-sm font-semibold text-slate-800 bg-slate-50 hover:bg-white hover:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:bg-white transition shadow-sm cursor-pointer">
+              <span id="preparedForBtnLabel" class="truncate">All assignees (current view)</span>
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+          </label>
+          <div class="export-controls-stack">
+            <label class="flex flex-col gap-1.5 text-xs font-bold text-slate-600">Print layout
+              <select id="printLayout" class="block w-full min-w-0 px-3 py-2.5 border border-slate-300 rounded-xl text-sm bg-white text-slate-900"><option value="cards">Detailed cards</option><option value="list">Compact list</option></select></label>
+            <button id="exportWordBtn" type="button" class="w-full hc-btn px-3 py-2.5 rounded-xl text-xs font-bold bg-[#146b91] hover:bg-[#0e5675] text-white transition cursor-pointer shadow-sm">
+              Save as PDF
+            </button>
+            <button id="exportCsvBtn" type="button" class="w-full hc-btn-secondary px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition cursor-pointer">
+              Export CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- Display Tab -->
+        <div data-settings-pane="display" class="hidden space-y-4">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Appearance</p>
+          <div class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div>
+              <p class="text-sm font-bold text-slate-900">High-Contrast B&amp;W</p>
+              <p class="text-xs text-slate-500 mt-0.5">Maximum readability for screen or print</p>
+            </div>
+            <label class="inline-flex items-center cursor-pointer shrink-0 ml-3">
+              <input id="hcToggle" type="checkbox" class="sr-only peer">
+              <div class="w-11 h-6 bg-slate-300 rounded-full peer peer-checked:bg-black relative transition after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5"></div>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-16 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- Custom Owner Picker Modal -->
+  <div id="ownerPickerModal" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="ownerPickerTitle">
+    <div class="hc-surface bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-xs overflow-hidden">
+      <div class="bg-zinc-900 text-white px-4 py-3 flex items-center justify-between border-b border-zinc-800">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Assign Owner</p>
+          <h3 id="ownerPickerTitle" class="text-sm font-extrabold tracking-tight leading-tight">SN00000000</h3>
+        </div>
+        <button id="ownerPickerClose" type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-300 hover:text-white hover:bg-zinc-800 transition cursor-pointer text-xl leading-none" aria-label="Close">&times;</button>
+      </div>
+      <div id="ownerPickerList" class="p-2 max-h-72 overflow-y-auto divide-y divide-slate-100"></div>
+    </div>
+  </div>
+
+  <datalist id="ownerSuggestions"></datalist>
+
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'inventory_workbench_state_v2';
+
+      const SAMPLE_GROUPS = [
+        {
+          id: 'g1',
+          plate: '00491022',
+          type: 'Missing',
+          location: 'Aisle 4 - Bin B2',
+          status: 'Open',
+          owner: '',
+          action: '',
+          notes: '',
+          entries: [
+            { item: 'SKU-1042', desc: 'Oak Dining Chair', qty: 1, lot: 'L-201', customer: 'BEELINE' }
+          ]
+        },
+        {
+          id: 'g2',
+          plate: '00491035',
+          type: 'Missing',
+          location: 'Aisle 2 - Bin A1',
+          status: 'Investigating',
+          owner: 'Ben',
+          action: 'Check adjacent pallet racks',
+          notes: 'Empty slot confirmed on morning walk.',
+          entries: [
+            { item: 'SKU-2088', desc: 'Walnut Coffee Table', qty: 2, lot: 'L-204', customer: 'NORTHSTAR' }
+          ]
+        },
+        {
+          id: 'g3',
+          plate: '00491048',
+          type: 'Changed',
+          location: 'Dock 3 - Staging',
+          status: 'Open',
+          owner: '',
+          action: '',
+          notes: '',
+          entries: [
+            { item: 'SKU-3105', desc: 'Brass Floor Lamp', qty: 1, lot: 'L-119', customer: 'ATELIER' },
+            { item: 'SKU-3106', desc: 'Linen Shade 18in', qty: -1, lot: 'L-119', customer: 'ATELIER' }
+          ]
+        },
+        {
+          id: 'g4',
+          plate: '00491061',
+          type: 'Addition',
+          location: 'Aisle 7 - Bin C4',
+          status: 'Open',
+          owner: '',
+          action: '',
+          notes: '',
+          entries: [
+            { item: 'SKU-4410', desc: 'Ceramic Vase Set', qty: -1, lot: 'L-308', customer: 'MODISH' }
+          ]
+        },
+        {
+          id: 'g5',
+          plate: '00491079',
+          type: 'Missing',
+          location: 'Aisle 1 - Bin D3',
+          status: 'Waiting',
+          owner: 'Maria',
+          action: 'Awaiting receiving manifest',
+          notes: '',
+          entries: [
+            { item: 'SKU-5521', desc: 'Velvet Accent Chair', qty: 1, lot: 'L-410', customer: 'BEELINE' }
+          ]
+        },
+        {
+          id: 'g6',
+          plate: '00491084',
+          type: 'Changed',
+          location: 'Aisle 5 - Bin B1',
+          status: 'Open',
+          owner: '',
+          action: '',
+          notes: '',
+          entries: [
+            { item: 'SKU-6012', desc: 'Teak Side Table', qty: 1, lot: 'L-215', customer: 'HARBOR' },
+            { item: 'SKU-6012', desc: 'Teak Side Table', qty: -1, lot: 'L-215', customer: 'HARBOR' }
+          ]
+        },
+        {
+          id: 'g7',
+          plate: '00491097',
+          type: 'Addition',
+          location: 'Aisle 6 - Bin A4',
+          status: 'Open',
+          owner: '',
+          action: '',
+          notes: '',
+          entries: [
+            { item: 'SKU-7204', desc: 'Woven Jute Rug 8x10', qty: -1, lot: 'L-330', customer: 'SUNLIT' }
+          ]
+        },
+        {
+          id: 'g8',
+          plate: '00491110',
+          type: 'Changed',
+          location: 'Aisle 3 - Bin C2',
+          status: 'Investigating',
+          owner: 'Devon',
+          action: 'Verify lot tag on box',
+          notes: '',
+          entries: [
+            { item: 'SKU-8090', desc: 'Glass Pendant Light', qty: 1, lot: 'L-122', customer: 'ATELIER' },
+            { item: 'SKU-8090', desc: 'Glass Pendant Light', qty: -1, lot: 'L-122', customer: 'ATELIER' }
+          ]
+        },
+        {
+          id: 'g9',
+          plate: '00491124',
+          type: 'Missing',
+          location: 'Overflow Bay 2',
+          status: 'Open',
+          owner: '',
+          action: '',
+          notes: '',
+          entries: [
+            { item: 'SKU-9102', desc: 'Marble Console Top', qty: 1, lot: 'L-502', customer: 'NORTHSTAR' }
+          ]
+        },
+        {
+          id: 'g10',
+          plate: '00491138',
+          type: 'Addition',
+          location: 'Aisle 8 - Bin B3',
+          status: 'Resolved',
+          owner: 'Ben',
+          action: 'Added back to stock',
+          notes: 'Scanned and verified in bin.',
+          entries: [
+            { item: 'SKU-1180', desc: 'Leather Ottoman', qty: -1, lot: 'L-601', customer: 'MODISH' }
+          ]
+        },
+        {
+          id: 'g11',
+          plate: '00491149',
+          type: 'Changed',
+          location: 'Aisle 4 - Bin A2',
+          status: 'Open',
+          owner: '',
+          action: '',
+          notes: '',
+          entries: [
+            { item: 'SKU-2240', desc: 'Iron Bookshelf Frame', qty: 1, lot: 'L-207', customer: 'HARBOR' },
+            { item: 'SKU-2240', desc: 'Iron Bookshelf Frame', qty: -1, lot: 'L-207', customer: 'HARBOR' }
+          ]
+        },
+        {
+          id: 'g12',
+          plate: '00491162',
+          type: 'Review',
+          location: 'QA Hold Area',
+          status: 'Open',
+          owner: '',
+          action: '',
+          notes: '',
+          entries: [
+            { item: 'SKU-3391', desc: 'Outdoor Lounger Cushion', qty: 6, lot: 'L-404', customer: 'SUNLIT' }
+          ]
+        }
+      ];
+
+      let state = {
+        groups: [],
+        assignees: ['Ben', 'Corey'],
+        hideResolved: false,
+        highContrast: false,
+        preparedFor: ''
+      };
+
+      let activeGroupId = null;
+      let ownerPickerGroupId = null;
+      let activeSelectId = null;
+
+      // DOM elements
+      const el = {
+        barLocate: document.getElementById('barLocate'),
+        barChanges: document.getElementById('barChanges'),
+        barAdditions: document.getElementById('barAdditions'),
+        toolbarToggleBtn: document.getElementById('toolbarToggleBtn'),
+        toolbarToggleLabel: document.getElementById('toolbarToggleLabel'),
+        toolbarToggleIcon: document.getElementById('toolbarToggleIcon'),
+        toolbarBody: document.getElementById('toolbarBody'),
+        search: document.getElementById('search'),
+        type: document.getElementById('type'),
+        filter: document.getElementById('filter'),
+        completed: document.getElementById('completed'),
+        bulkOwner: document.getElementById('bulkOwner'),
+        ownerSuggestions: document.getElementById('ownerSuggestions'),
+        assignAllBtn: document.getElementById('assignAllBtn'),
+        cards: document.getElementById('cards'),
+        empty: document.getElementById('empty'),
+        message: document.getElementById('message'),
+        settingsBtn: document.getElementById('settingsBtn'),
+        settingsPanel: document.getElementById('settingsPanel'),
+        settingsCloseBtn: document.getElementById('settingsCloseBtn'),
+        fullscreenBtn: document.getElementById('fullscreenBtn'),
+        fullscreenIconEnter: document.getElementById('fullscreenIconEnter'),
+        fullscreenIconExit: document.getElementById('fullscreenIconExit'),
+        fileInput: document.getElementById('fileInput'),
+        loadSampleBtn: document.getElementById('loadSampleBtn'),
+        clearDataBtn: document.getElementById('clearDataBtn'),
+        preparedFor: document.getElementById('preparedFor'),
+        exportWordBtn: document.getElementById('exportWordBtn'),
+        exportCsvBtn: document.getElementById('exportCsvBtn'),
+        hcToggle: document.getElementById('hcToggle'),
+        newAssigneeInput: document.getElementById('newAssigneeInput'),
+        addAssigneeBtn: document.getElementById('addAssigneeBtn'),
+        assigneeManagerList: document.getElementById('assigneeManagerList'),
+        drawerBackdrop: document.getElementById('drawerBackdrop'),
+        drawerHeader: document.getElementById('drawerHeader'),
+        drawerLabel: document.getElementById('drawerLabel'),
+        drawerTitle: document.getElementById('drawerTitle'),
+        drawerSubtitle: document.getElementById('drawerSubtitle'),
+        drawerEntries: document.getElementById('drawerEntries'),
+        drawerClose: document.getElementById('drawerClose'),
+        drawerForm: document.getElementById('drawerForm'),
+        dStatus: document.getElementById('dStatus'),
+        dLocation: document.getElementById('dLocation'),
+        dOwner: document.getElementById('dOwner'),
+        dAction: document.getElementById('dAction'),
+        dNotes: document.getElementById('dNotes'),
+        dCancel: document.getElementById('dCancel'),
+        drawerQrContainer: document.getElementById('drawerQrContainer'),
+        drawerQrLabel: document.getElementById('drawerQrLabel'),
+        ownerPickerModal: document.getElementById('ownerPickerModal'),
+        ownerPickerTitle: document.getElementById('ownerPickerTitle'),
+        ownerPickerClose: document.getElementById('ownerPickerClose'),
+        ownerPickerList: document.getElementById('ownerPickerList'),
+        toastContainer: document.getElementById('toastContainer')
+      };
+
+      function escapeHtml(str) {
+        return String(str ?? '').replace(/[&<>"']/g, (ch) => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        }[ch]));
+      }
+
+      function formatPlateSN(plate) {
+        return String(plate || '').trim();
+      }
+
+      function showToast(msg, kind = 'info') {
+        if (!el.toastContainer) return;
+        const colors = kind === 'success'
+          ? 'bg-emerald-700 text-white border-emerald-800'
+          : kind === 'error'
+            ? 'bg-red-700 text-white border-red-800'
+            : 'bg-zinc-900 text-white border-zinc-700';
+        const div = document.createElement('div');
+        div.className = `toast-enter px-4 py-2.5 rounded-xl text-xs font-semibold border shadow-lg ${colors}`;
+        div.textContent = msg;
+        el.toastContainer.appendChild(div);
+        setTimeout(() => div.remove(), 2600);
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.warn('Could not save state:', err);
+        }
+      }
+
+      function getManagedAssignees() {
+        const fromList = Array.isArray(state.assignees) ? state.assignees : [];
+        const fromGroups = state.groups.map(g => (g.owner || '').trim()).filter(Boolean);
+        return [...new Set([...fromList.map(n => String(n).trim()).filter(Boolean), ...fromGroups])].sort();
+      }
+
+      function updateAssigneeFilter() {
+ const sel=document.getElementById('assigneeFilter');
+ const previous=sel.value;
+ const names=getManagedAssignees();
+ sel.innerHTML='<option value="">All assignees</option><option value="__unassigned__">Unassigned</option>'+names.map(n=>`<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+ sel.value=(previous==='__unassigned__'||names.includes(previous))?previous:'';
+}
+function updateOwnerSuggestions() {
+        const owners = getManagedAssignees();
+        state.assignees = owners;
+        updateAssigneeFilter();
+
+        if (el.ownerSuggestions) {
+          el.ownerSuggestions.innerHTML = owners.map(name => `<option value="${escapeHtml(name)}"></option>`).join('');
+        }
+
+        if (el.bulkOwner) {
+          const prevBulk = el.bulkOwner.value || '';
+          const bulkOptions = [`<option value="">Unassigned</option>`];
+          owners.forEach(name => {
+            bulkOptions.push(`<option value="${escapeHtml(name)}" ${name === prevBulk ? 'selected' : ''}>${escapeHtml(name)}</option>`);
+          });
+          el.bulkOwner.innerHTML = bulkOptions.join('');
+          el.bulkOwner.value = owners.includes(prevBulk) ? prevBulk : '';
+          syncSelectLabel('bulkOwner');
+        }
+
+        if (el.preparedFor) {
+          const current = state.preparedFor || '';
+          const options = [`<option value="">All assignees (current view)</option>`];
+          owners.forEach(name => {
+            options.push(`<option value="${escapeHtml(name)}" ${name === current ? 'selected' : ''}>${escapeHtml(name)}</option>`);
+          });
+          el.preparedFor.innerHTML = options.join('');
+          el.preparedFor.value = owners.includes(current) ? current : '';
+          syncSelectLabel('preparedFor');
+        }
+
+        if (el.assigneeManagerList) {
+          if (!owners.length) {
+            el.assigneeManagerList.innerHTML = `<p class="px-3.5 py-4 text-xs text-slate-500 text-center">No assignees yet. Add a name above.</p>`;
+          } else {
+            el.assigneeManagerList.innerHTML = owners.map(name => `
+              <div class="flex items-center justify-between px-3.5 py-2.5 text-sm bg-white">
+                <span class="font-semibold text-slate-800 truncate">${escapeHtml(name)}</span>
+                <button type="button" data-delete-assignee="${escapeHtml(name)}" class="px-2.5 py-1 rounded-lg text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition cursor-pointer shrink-0">
+                  Delete
+                </button>
+              </div>
+            `).join('');
+          }
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.groups)) {
+              state = { ...state, ...parsed };
+              state.groups.forEach(g => {
+                g.type = Array.isArray(g.entries) ? classify(g.entries) : normalizeType(g.type);
+              });
+              return;
+            }
+          }
+        } catch (err) {
+          console.warn('Could not load state:', err);
+        }
+        state.groups = SAMPLE_GROUPS.map(g => ({ ...g, type: classify(g.entries), entries: g.entries.map(e => ({ ...e })) }));
+      }
+
+      function getFilteredGroups() {
+        const q = (el.search.value || '').trim().toLowerCase();
+        const typeVal = el.type.value;
+        const statusVal = el.filter.value;
+        const assigneeVal=document.getElementById("assigneeFilter").value;
+
+        return state.groups.filter(g => {
+          if (state.hideResolved && g.status === 'Resolved') return false;
+          if (typeVal && normalizeType(g.type) !== typeVal) return false;
+          if (statusVal && g.status !== statusVal) return false;
+          if (assigneeVal==='__unassigned__' && String(g.owner||'').trim()) return false;
+          if (assigneeVal && assigneeVal!=='__unassigned__' && String(g.owner||'').trim()!==assigneeVal) return false;
+          if (q) {
+            const hay = [
+              formatPlateSN(g.plate),
+              g.type,
+              g.location,
+              g.status,
+              g.owner,
+              g.action,
+              g.notes,
+              ...g.entries.flatMap(e => [e.item, e.desc, e.lot, e.customer, e.masterPallet])
+            ].join(' ').toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+
+      function updateHeaderCounts() {
+        const counts = { Missing: 0, Changed: 0, Addition: 0 };
+        state.groups.forEach(g => {
+          if (g.status === 'Resolved') return;
+          const norm = normalizeType(g.type);
+          if (counts[norm] !== undefined) counts[norm]++;
+        });
+        el.barLocate.textContent = counts.Missing;
+        el.barChanges.textContent = counts.Changed;
+        el.barAdditions.textContent = counts.Addition;
+      }
+
+      function getTypeOrder(type) {
+        switch (normalizeType(type)) {
+          case 'Missing':
+            return 0;
+          case 'Changed':
+            return 1;
+          case 'Addition':
+            return 2;
+          default:
+            return 3;
+        }
+      }
+
+      function normalizeType(raw) {
+        const s = String(raw || '').trim().toLowerCase();
+        if (s.includes('missing') || s.includes('locate') || s.includes('short') || s.includes('lost') || s.includes('not found')) return 'Missing';
+        if (s.includes('change') || s.includes('diff') || s.includes('adjust') || s.includes('move') || s.includes('var') || s.includes('update') || s.includes('qty')) return 'Changed';
+        if (s.includes('add') || s.includes('over') || s.includes('new') || s.includes('found') || s.includes('extra')) return 'Addition';
+        if (s.includes('review')) return 'Review';
+        return 'Missing';
+      }
+
+      function getTypeHeaderClasses(type) {
+        switch (normalizeType(type)) {
+          case 'Missing':
+            return 'bg-red-700 text-white';
+          case 'Changed':
+            return 'bg-amber-400 text-slate-950';
+          case 'Addition':
+            return 'bg-emerald-700 text-white';
+          default:
+            return 'bg-slate-800 text-white';
+        }
+      }
+
+      function getStatusBadgeClasses(status) {
+        switch (status) {
+          case 'Resolved':
+            return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+          case 'Investigating':
+            return 'bg-blue-100 text-blue-800 border-blue-200';
+          case 'Waiting':
+            return 'bg-amber-100 text-amber-800 border-amber-200';
+          default:
+            return 'bg-slate-100 text-slate-800 border-slate-200';
+        }
+      }
+
+      function render() {
+        document.body.classList.toggle('hc-bw', !!state.highContrast);
+        el.hcToggle.checked = !!state.highContrast;
+        el.preparedFor.value = state.preparedFor || '';
+        el.completed.textContent = state.hideResolved ? 'Show resolved' : 'Hide resolved';
+
+        updateHeaderCounts();
+        updateOwnerSuggestions();
+
+        state.groups.forEach(g => { g.type = classify(g.entries || []); if(g.status==='Resolved')g.owner=''; });
+          const sortBy=document.getElementById('sortBy').value;
+        const descending=document.getElementById('sortOrder').value==='desc';
+        const sortValue=(g)=>{
+          switch(sortBy){
+            case 'plate':return g.plate||'';
+            case 'assignee':return g.owner||'';
+            case 'status':return g.status||'Open';
+            case 'location':return g.location||'';
+            case 'customer':return g.entries.map(e=>e.customer||'').sort()[0]||'';
+            case 'item':return g.entries.map(e=>e.item||'').sort()[0]||'';
+            case 'masterPallet':return g.entries.map(e=>String(e.masterPallet||'').trim()).filter(Boolean).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}))[0]||'';
+            default:return getTypeOrder(g.type);
+          }
+        };
+        const filtered=getFilteredGroups().slice().sort((a,b)=>{
+          const x=sortValue(a),y=sortValue(b);
+          const result=typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true,sensitivity:'base'});
+          return (descending?-1:1)*(result||String(a.plate).localeCompare(String(b.plate),undefined,{numeric:true}));
+        });
+        const listMode=document.getElementById('viewMode').value==='list';
+        el.cards.classList.toggle('hidden',listMode);
+        document.getElementById('listView').classList.toggle('hidden',!listMode);
+        el.cards.classList.toggle('grid',!listMode);
+        document.getElementById('listView').innerHTML=listMode?filtered.map(g=>`<article class="bg-white border-l-4 ${g.type==='Missing'?'border-red-700':g.type==='Changed'?'border-amber-400':g.type==='Addition'?'border-emerald-700':'border-slate-700'} rounded-lg shadow-sm px-4 py-3 flex flex-wrap items-center gap-3 justify-between"><div class="min-w-0"><div class="font-extrabold text-slate-900">${escapeHtml(g.plate)} ${isMultiplate(g)?'<span class="text-xs">Multiplate</span>':''}</div><div class="text-xs text-slate-600">${escapeHtml(g.type)} · ${g.status==='Resolved'?'✓ RESOLVED':escapeHtml(g.status||'Open')} · ${g.entries.length} record(s) ${lotDifference(g)?' · Lot Change':''}</div><div class="text-xs text-slate-600">${escapeHtml(g.entries.map(e=>e.item).join(', '))} · ${escapeHtml(g.location||'No location')} · ${escapeHtml(g.owner||'Unassigned')}</div></div><div class="flex gap-2"><button type="button" data-owner-trigger="${escapeHtml(g.id)}" class="border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold">Assign</button>${g.status!=='Resolved'?`<button type="button" data-quick-resolve="${escapeHtml(g.id)}" class="bg-emerald-700 text-white rounded-lg px-3 py-2 text-xs font-semibold">✓ Resolve</button>`:''}<button type="button" data-investigate="${escapeHtml(g.id)}" class="bg-teal-700 text-white rounded-lg px-3 py-2 text-xs font-semibold">Investigate</button></div></article>`).join(''):'';
+        el.cards.innerHTML = '';
+
+        if (filtered.length === 0) {
+          el.empty.classList.remove('hidden');
+        } else {
+          el.empty.classList.add('hidden');
+          const frag = document.createDocumentFragment();
+
+          filtered.forEach(g => {
+            const card = document.createElement('article');
+            card.className = 'card-surface bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col';
+
+            const currentOwner = (g.owner || '').trim();
+            const entriesHtml = g.entries.map(e => `
+              <div class="entry-item bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0 space-y-0.5">
+                    <div class="font-bold text-slate-900 truncate">${escapeHtml(e.item)}</div>
+                    <div class="text-slate-600 truncate">${escapeHtml(e.desc)}</div>
+                  </div>
+                  <span class="font-extrabold text-slate-900 bg-white border border-slate-200 rounded px-2 py-0.5 shrink-0">Qty ${escapeHtml(e.qty)}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                  ${e.lot ? `<span class="lot-badge inline-flex items-center gap-1 bg-white border border-slate-200 rounded px-1.5 py-0.5 font-medium">Lot: ${escapeHtml(e.lot)} <button type="button" data-copy-lot="${escapeHtml(e.lot)}" title="Copy lot number" aria-label="Copy lot number ${escapeHtml(e.lot)}" class="copy-lot-btn" >▢</button></span>` : ''}
+                  ${e.customer ? `<span class="font-semibold text-slate-700">${escapeHtml(e.customer)}</span>` : ''}
+                  ${e.masterPallet ? `<span class="text-[11px] text-slate-500 inline-flex items-center gap-1">Master pallet: <span class="font-semibold">${escapeHtml(e.masterPallet)}</span></span>` : ''}
+                </div>
+              </div>
+            `).join('');
+
+            card.innerHTML = `
+              <div class="card-head ${getTypeHeaderClasses(g.type)} px-4 py-3.5 flex items-center justify-between gap-2">
+                <div>
+                  <small class="block text-[10px] font-bold uppercase tracking-wider opacity-85 mb-0.5">${escapeHtml(normalizeType(g.type))}</small>
+                  <div class="text-lg font-extrabold tracking-tight leading-tight">${escapeHtml(formatPlateSN(g.plate))} <button type="button" class="copy-lot-btn" data-copy-lot="${escapeHtml(g.plate)}" data-copy-label="From Plate" aria-label="Copy plate ${escapeHtml(g.plate)}" title="Copy plate"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></div>
+                </div>
+                <span class="status-tag text-[11px] font-bold px-2.5 py-1 rounded-full border ${getStatusBadgeClasses(g.status)}">
+                  ${escapeHtml(g.status)}
+                </span>
+              </div>
+              <div class="card-body p-4 flex-1 flex flex-col gap-3.5">
+                  ${(lotDifference(g)||isMultiplate(g)) ? `<div class="flex flex-wrap gap-2">${lotDifference(g)?'<span class="lot-badge bg-amber-100 text-amber-950 border border-amber-400 px-2 py-1 rounded-full text-xs font-bold">Lot Change</span>':''}${isMultiplate(g)?'<span class="lot-badge bg-slate-100 text-slate-950 border border-slate-400 px-2 py-1 rounded-full text-xs font-bold">Multiplate</span>':''}</div>` : ''}
+                <div class="text-xs text-slate-600 flex items-center gap-1.5 flex-wrap">
+                  <span class="font-bold text-slate-800 shrink-0">Last Known Location:</span>
+                  <button type="button" data-edit-location="${escapeHtml(g.id)}" title="Click to edit location" class="text-left px-1.5 py-0.5 -mx-1 rounded hover:bg-slate-100 hover:text-slate-900 border border-transparent hover:border-slate-300 transition cursor-pointer inline-flex items-center gap-1">
+                    <span>${escapeHtml(g.location || 'Click to add...')}</span>
+                    <span class="text-[10px] opacity-60">&#9998;</span>
+                  </button>
+                </div>
+                <div class="space-y-2.5 flex-1">
+                  ${entriesHtml}
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs">
+                  <button type="button" data-owner-trigger="${escapeHtml(g.id)}" aria-label="Assign owner" class="inline-flex items-center justify-between gap-2 min-w-[130px] max-w-[175px] pl-3 pr-2.5 py-1.5 border border-slate-300 rounded-full text-xs font-semibold text-slate-800 bg-slate-50 hover:bg-white hover:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:bg-white shadow-sm transition cursor-pointer">
+                    <span class="truncate">${escapeHtml(currentOwner || 'Unassigned')}</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </button>
+                  ${g.status!=='Resolved' ? `<button type="button" data-quick-resolve="${escapeHtml(g.id)}" class="hc-btn px-3 py-1.5 rounded-lg font-semibold bg-emerald-700 hover:bg-emerald-800 text-white transition cursor-pointer shrink-0">✓ Resolve</button>` : ''}
+                  <button type="button" data-investigate="${escapeHtml(g.id)}" class="hc-btn px-3 py-1.5 rounded-lg font-semibold bg-[#146b91] hover:bg-[#0e5675] text-white transition cursor-pointer shrink-0">
+                    Investigate
+                  </button>
+                </div>
+              </div>
+            `;
+            if(g.status==='Resolved'){
+              const cover=document.createElement('div');cover.className='resolved-cover';
+              cover.innerHTML=`<span class="check" aria-hidden="true">✓</span><strong>RESOLVED</strong><button type="button" data-investigate="${escapeHtml(g.id)}">View / Reopen</button>`;
+              card.appendChild(cover);
+            }
+            frag.appendChild(card);
+          });
+
+          el.cards.appendChild(frag);
+        }
+
+        el.message.textContent = `Showing ${filtered.length} of ${state.groups.length} license plate group(s)`;
+      }
+
+      function openDrawer(groupId) {
+        const g = state.groups.find(item => item.id === groupId);
+        if (!g) return;
+        activeGroupId = groupId;
+
+        const normType = normalizeType(g.type);
+        el.drawerTitle.innerHTML = `${escapeHtml(formatPlateSN(g.plate))} <button type="button" class="copy-lot-btn" data-copy-lot="${escapeHtml(g.plate)}" aria-label="Copy plate" title="Copy plate"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>`;
+        el.drawerSubtitle.textContent = `${normType} • ${g.entries.length} item(s)`;
+        el.dStatus.value = g.status;
+        el.dLocation.value = g.location || '';
+        el.dOwner.value = g.owner || '';
+        el.dAction.value = g.action || '';
+        el.dNotes.value = g.notes || '';
+
+        const headerClasses = getTypeHeaderClasses(normType);
+        const isAmber = normType === 'Changed';
+        el.drawerHeader.className = `${headerClasses} px-5 py-4 flex items-start justify-between gap-3 transition-colors`;
+        el.drawerLabel.className = `text-[11px] font-bold uppercase tracking-wider ${isAmber ? 'text-slate-800/80' : 'text-white/80'}`;
+        el.drawerSubtitle.className = `text-xs mt-0.5 ${isAmber ? 'text-slate-900/85' : 'text-white/85'}`;
+        el.drawerClose.className = `w-8 h-8 rounded-lg flex items-center justify-center transition cursor-pointer ${isAmber ? 'text-slate-900 hover:bg-black/10' : 'text-white/85 hover:text-white hover:bg-white/15'}`;
+
+        el.drawerEntries.innerHTML = g.entries.map(e => {
+          const copyRow = (label, val, extraClass = 'text-slate-800') => {
+            const text = String(val ?? '').trim();
+            const display = text || '—';
+            const copyAttr = '';
+            const rowClasses = 'flex items-center justify-between gap-2 px-2 py-1 -mx-2';
+            return `
+              <div ${copyAttr} class="${rowClasses}">
+                <div class="select-text">
+                  <span class="font-bold text-slate-500">${escapeHtml(label)}:</span>
+                  <span class="${extraClass}">${escapeHtml(display)}</span>
+                </div>
+                ${text ? `<button type="button" class="copy-lot-btn shrink-0" data-copy-text="${escapeHtml(text)}" aria-label="Copy ${escapeHtml(label)}" title="Copy ${escapeHtml(label)}"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>` : ''}
+              </div>
+            `;
+          };
+
+          return `
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm leading-relaxed space-y-1">
+              ${copyRow('Item', e.item, 'font-bold text-slate-900')}
+              ${copyRow('Description', e.desc)}
+              ${copyRow('Qty', e.qty, 'font-semibold text-slate-900')}
+              ${copyRow('Lot', e.lot)}
+              ${copyRow('Customer', e.customer)}
+              ${copyRow('Master Pallet Label', e.masterPallet)}
+            </div>
+          `;
+        }).join('');
+
+        // Generate QR Code for the License Plate
+        const plateText = formatPlateSN(g.plate);
+        el.drawerQrContainer.innerHTML = '';
+        el.drawerQrLabel.textContent = plateText;
+        if (typeof QRCode !== 'undefined' && plateText) {
+          try {
+            new QRCode(el.drawerQrContainer, {
+              text: plateText,
+              width: 144,
+              height: 144,
+              colorDark: '#0f172a',
+              colorLight: '#ffffff',
+              correctLevel: QRCode.CorrectLevel.M
+            });
+          } catch (err) {
+            el.drawerQrContainer.innerHTML = `<span class="text-xs text-slate-500">QR unavailable</span>`;
+          }
+        } else {
+          el.drawerQrContainer.innerHTML = `<span class="text-xs text-slate-500">QR unavailable</span>`;
+        }
+
+        el.drawerBackdrop.classList.remove('hidden');
+      }
+
+      function closeDrawer() {
+        activeGroupId = null;
+        el.drawerBackdrop.classList.add('hidden');
+      }
+
+      function openSettings() {
+        el.settingsPanel.classList.remove('hidden');
+      }
+
+      function closeSettings() {
+        el.settingsPanel.classList.add('hidden');
+      }
+
+      function openOwnerPicker(groupId) {
+        const g = state.groups.find(item => item.id === groupId);
+        if (!g) return;
+        activeSelectId = null;
+        ownerPickerGroupId = groupId;
+        el.ownerPickerTitle.textContent = formatPlateSN(g.plate);
+
+        const currentOwner = (g.owner || '').trim();
+        const owners = getManagedAssignees();
+
+        const options = [{ label: 'Unassigned', value: '' }, ...owners.map(name => ({ label: name, value: name }))];
+        el.ownerPickerList.innerHTML = options.map(opt => {
+          const selected = opt.value === currentOwner;
+          return `
+            <button type="button" data-pick-owner="${escapeHtml(opt.value)}" class="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-sm rounded-lg transition cursor-pointer ${selected ? 'bg-teal-50 text-teal-800 font-bold' : 'text-slate-700 hover:bg-slate-100 font-medium'}">
+              <span>${escapeHtml(opt.label)}</span>
+              ${selected ? '<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-teal-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>' : ''}
+            </button>
+          `;
+        }).join('');
+
+        el.ownerPickerModal.classList.remove('hidden');
+      }
+
+      function syncSelectLabel(selectId) {
+        const sel = document.getElementById(selectId);
+        const labelEl = document.getElementById(`${selectId}BtnLabel`);
+        if (!sel || !labelEl) return;
+        const opt = sel.options[sel.selectedIndex];
+        labelEl.textContent = opt ? opt.textContent : '';
+      }
+
+      function openSelectPicker(selectId, title) {
+        const sel = document.getElementById(selectId);
+        if (!sel) return;
+        ownerPickerGroupId = null;
+        activeSelectId = selectId;
+        el.ownerPickerTitle.textContent = title;
+
+        const currentVal = sel.value;
+        el.ownerPickerList.innerHTML = Array.from(sel.options).map(opt => {
+          const selected = opt.value === currentVal;
+          return `
+            <button type="button" data-pick-owner="${escapeHtml(opt.value)}" class="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-sm rounded-lg transition cursor-pointer ${selected ? 'bg-teal-50 text-teal-800 font-bold' : 'text-slate-700 hover:bg-slate-100 font-medium'}">
+              <span>${escapeHtml(opt.textContent)}</span>
+              ${selected ? '<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-teal-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>' : ''}
+            </button>
+          `;
+        }).join('');
+
+        el.ownerPickerModal.classList.remove('hidden');
+      }
+
+      function closeOwnerPicker() {
+        ownerPickerGroupId = null;
+        activeSelectId = null;
+        el.ownerPickerModal.classList.add('hidden');
+      }
+
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      }
+
+      function updateFullscreenIcon() {
+        const isFs = !!document.fullscreenElement;
+        el.fullscreenIconEnter.classList.toggle('hidden', isFs);
+        el.fullscreenIconExit.classList.toggle('hidden', !isFs);
+      }
+
+      function getExportGroups() {
+        const assignee = (el.preparedFor.value || state.preparedFor || '').trim();
+        if (assignee) {
+          return state.groups.filter(g => (g.owner || '').trim() === assignee);
+        }
+        return getFilteredGroups();
+      }
+
+      function generateBarcodeImg(value, height = 38, fontSize = 11) {
+        const text = String(value || '').trim();
+        if (!text || typeof JsBarcode === 'undefined') return '';
+        try {
+          const canvas = document.createElement('canvas');
+          JsBarcode(canvas, text, {
+            format: 'CODE128',
+            lineColor: '#000000',
+            width: 1.6,
+            height,
+            displayValue: true,
+            fontSize,
+            textMargin: 5,
+            font: 'Inter, Arial, sans-serif',
+            fontOptions: 'bold',
+            margin: 6,
+            background: '#ffffff'
+          });
+          const dataUrl = canvas.toDataURL('image/png');
+          return `<img src="${dataUrl}" alt="${escapeHtml(text)}" style="max-width:100%;height:auto;display:inline-block;" />`;
+        } catch (err) {
+          return '';
+        }
+      }
+
+      function exportWordCards() {
+        const filtered = getExportGroups();
+        if (!filtered.length) {
+          showToast('No license plate groups to export for this assignee.', 'error');
+          return;
+        }
+        const prepared = (el.preparedFor.value || state.preparedFor || 'All').trim();
+        const total = filtered.length;
+        const safeName = prepared.replace(/[^a-z0-9_-]+/gi, '_') || 'All';
+        const printedAt = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+        const getTaskTheme = (type) => {
+          const norm = normalizeType(type);
+          switch (norm) {
+            case 'Missing':
+              return { bg: '#000000', light: '#f4f4f5', border: '#000000', text: '#ffffff', badgeBg: '#ffffff', badgeText: '#000000', label: 'MISSING' };
+            case 'Changed':
+              return { bg: '#e5e7eb', light: '#f9fafb', border: '#000000', text: '#000000', badgeBg: '#000000', badgeText: '#ffffff', label: 'CHANGED' };
+            case 'Addition':
+              return { bg: '#ffffff', light: '#f9fafb', border: '#000000', text: '#000000', badgeBg: '#000000', badgeText: '#ffffff', label: 'ADDED' };
+            default:
+              return { bg: '#f3f4f6', light: '#f9fafb', border: '#000000', text: '#000000', badgeBg: '#000000', badgeText: '#ffffff', label: 'REVIEW' };
+          }
+        };
+
+        const printLayout = document.getElementById('printLayout').value;
+          const pagesHtml = filtered.map((g, idx) => {
+          const plateText = formatPlateSN(g.plate);
+          const plateBarcode = generateBarcodeImg(plateText, 44, 12);
+          const normType = normalizeType(g.type);
+          const theme = getTaskTheme(normType);
+          const objectiveText = normType === 'Missing'
+            ? 'The item was counted out of its expected location. Search the last known location and nearby bins, verify the license plate, and report where it is found.'
+            : normType === 'Addition'
+              ? 'An unexpected addition was recorded. Verify the license plate quantity, lot, and physical location.'
+              : normType === 'Changed'
+                ? 'A discrepancy or attribute change was flagged. Confirm the item, quantity, lot, and customer details against the physical stock.'
+                : 'Review this license plate group and record all physical verification findings below.';
+
+          const rows = g.entries.map(e => {
+            const itemText = String(e.item || '').trim();
+            const itemBarcode = itemText ? generateBarcodeImg(itemText, 28, 10) : '';
+            const descText = String(e.desc || '').trim();
+            const lotText = String(e.lot || '').trim();
+            const lotBarcode = lotText ? generateBarcodeImg(lotText, 28, 10) : '';
+            return `
+              <tr>
+                <td class="cell-item">
+                  ${itemBarcode || `<div class="item-sku">${escapeHtml(itemText || '—')}</div>`}
+                  <div class="item-desc"><strong>Description:</strong> ${escapeHtml(descText || '—')}</div>
+                </td>
+                <td class="cell-qty">${escapeHtml(e.qty)}</td>
+                <td class="cell-lot">${lotBarcode || escapeHtml(lotText || '—')}</td>
+                <td class="cell-cust">${escapeHtml(e.customer || '—')}</td>
+              </tr>
+            `;
+          }).join('');
+
+          return `
+            <section class="page">
+              <div class="top-bar">
+                <div class="brand">
+                  <span class="brand-badge">SU</span>
+                  <div>
+                    <div class="doc-title">Inventory Investigation</div>
+                    <div class="doc-meta">Prepared for: <strong>${escapeHtml(prepared)}</strong> &bull; ${escapeHtml(printedAt)}</div>
+                  </div>
+                </div>
+                <div class="page-count">Plate ${idx + 1} of ${total}</div>
+              </div>
+
+              <div class="card" style="border-color:${theme.border};">
+                <div class="card-head" style="background:${theme.bg};color:${theme.text};border-bottom-color:${theme.border};">
+                  <div>
+                    <div class="task-pill" style="background:${theme.badgeBg};color:${theme.badgeText};">${escapeHtml(theme.label)}</div>
+                    <div class="plate-num">${escapeHtml(plateText)}</div><div style="font-weight:800;font-size:13px;margin-top:4px;">${isMultiplate(g)?'MULTIPLATE ':''}${lotDifference(g)?' LOT CHANGE':''}</div>
+                  </div>
+                  <div class="barcode-box">${plateBarcode}</div>
+                </div>
+
+                <div class="objective-bar" style="background:${theme.light};border-bottom-color:${theme.border};">
+                  <div class="section-label" style="color:#000000;">Task Objective</div>
+                  <div class="objective-text">${escapeHtml(objectiveText)}</div>
+                </div>
+
+                <div class="meta-grid">
+                  <div>
+                    <span class="section-label">Last Known Location</span>
+                    <div class="meta-value location-print-value">${escapeHtml(g.location || '—')}</div>
+                  </div>
+                  <div>
+                    <span class="section-label">Status</span>
+                    <div class="meta-value">${escapeHtml(g.status || 'Open')}</div>
+                  </div>
+                  <div>
+                    <span class="section-label">Assigned To</span>
+                    <div class="meta-value">${escapeHtml(g.owner || 'Unassigned')}</div>
+                  </div>
+                </div>
+
+                <table class="items-table">
+                  <thead>
+                    <tr>
+                      <th style="text-align:left;width:36%;">Item # / Description</th>
+                      <th style="text-align:center;width:10%;">Qty</th>
+                      <th style="text-align:left;width:34%;">Lot</th>
+                      <th style="text-align:left;width:20%;">Customer</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${rows}
+                  </tbody>
+                </table>
+
+                <div class="notes-area">
+                  <div class="section-label">Field Findings / Verification Notes</div>
+                  ${g.action ? `<div class="existing-note"><strong>Action:</strong> ${escapeHtml(g.action)}</div>` : ''}
+                  ${g.notes ? `<div class="existing-note"><strong>Notes:</strong> ${escapeHtml(g.notes)}</div>` : ''}
+                  <div class="write-line"></div>
+                  <div class="write-line"></div>
+                  <div class="write-line"></div>
+                  <div class="sign-row">
+                    <span>Verified By: _______________________________</span>
+                    <span>Date / Time: ___________________</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+          `;
+        }).join('');
+
+        const listHtml = `<section class="list-page"><div class="list-title">Inventory Investigation</div><div class="list-subtitle">Prepared for: ${escapeHtml(prepared)} | ${escapeHtml(printedAt)} | ${total} From Plate groups</div><div class="compact-stack">${filtered.map(g=>`<article class="compact-card"><div class="compact-objective"><span>${escapeHtml(normalizeType(g.type))}</span></div><div class="compact-body"><header class="compact-head"><div><small>FROM PLATE</small><strong>${escapeHtml(formatPlateSN(g.plate))}</strong></div><div class="compact-right"><div class="compact-barcode">${generateBarcodeImg(formatPlateSN(g.plate),44,12)}</div><div class="compact-flags">${isMultiplate(g)?'MULTIPLATE · ':''}${lotDifference(g)?'LOT CHANGE · ':''}${escapeHtml(g.status||'Open')}</div></div></header><div class="compact-meta"><div><small>LAST KNOWN LOCATION</small><strong class="compact-location">${escapeHtml(g.location||'—')}</strong></div><div><small>ASSIGNED</small><strong>${escapeHtml(g.owner||'Unassigned')}</strong></div></div><table class="compact-items"><thead><tr><th>ITEM / DESCRIPTION</th><th>QTY</th><th>LOT</th><th>CUSTOMER</th></tr></thead><tbody>${g.entries.map(e=>`<tr><td><strong>${escapeHtml(e.item||'—')}</strong><br>${escapeHtml(e.desc||'—')}<div class="compact-item-barcode">${e.item ? generateBarcodeImg(String(e.item),28,9) : ''}</div></td><td>${escapeHtml(e.qty)}</td><td>${escapeHtml(e.lot||'—')}</td><td>${escapeHtml(e.customer||'—')}</td></tr>`).join('')}</tbody></table><div class="compact-notes"><strong>Investigation:</strong> ${escapeHtml(g.action||'—')}<br><strong>Notes:</strong> ${escapeHtml(g.notes||'—')}</div></div></article>`).join('')}</div></section>`;
+          const printStyles = `
+    .pdf-root * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .pdf-root {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #0f172a;
+      background: #ffffff;
+    }
+    .pdf-root .page {
+      width: 8.5in;
+      padding: 0.35in 0.4in;
+      background: #ffffff;
+      page-break-after: always;
+      break-after: page;
+    }
+    .pdf-root .page:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+    .pdf-root .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+      border-bottom: 2px solid #0f172a;
+    }
+    .pdf-root .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .pdf-root .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      background: #0f172a;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      letter-spacing: -0.02em;
+    }
+    .pdf-root .doc-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+    }
+    .pdf-root .doc-meta {
+      font-size: 11px;
+      color: #475569;
+      margin-top: 2px;
+    }
+    .pdf-root .page-count {
+      font-size: 11px;
+      font-weight: 700;
+      color: #334155;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .pdf-root .card {
+      border: 2px solid #0f172a;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .pdf-root .card-head {
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 2px solid #0f172a;
+    }
+    .pdf-root .task-pill {
+      display: inline-block;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 2px solid #000000;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+    }
+    .pdf-root .plate-num {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+    }
+    .pdf-root .barcode-box {
+      background: #ffffff;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(0, 0, 0, 0.15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pdf-root .barcode-box img {
+      max-width: 240px;
+      height: auto;
+      display: block;
+    }
+    .pdf-root .objective-bar {
+      padding: 12px 20px;
+      border-bottom: 1.5px solid #cbd5e1;
+    }
+    .pdf-root .section-label {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: #475569;
+      margin-bottom: 4px;
+      display: block;
+    }
+    .pdf-root .objective-text {
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #0f172a;
+      font-weight: 500;
+    }
+    .pdf-root .meta-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr;
+      gap: 12px;
+      padding: 12px 20px;
+      background: #f8fafc;
+      border-bottom: 1.5px solid #cbd5e1;
+    }
+    .pdf-root .meta-value.location-print-value {font-family:Aptos,'Segoe UI',Arial,sans-serif;font-size:18pt;font-weight:800;line-height:1.25;overflow-wrap:anywhere;color:#000;}
+    .pdf-root .meta-value {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .pdf-root .items-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    .pdf-root .items-table th {
+      background: #f1f5f9;
+      color: #334155;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 9px 12px;
+      border-bottom: 1.5px solid #cbd5e1;
+    }
+    .pdf-root .items-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: middle;
+      font-size: 12px;
+      word-wrap: break-word;
+    }
+    .pdf-root .items-table td img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+    }
+    .pdf-root .cell-qty {
+      text-align: center;
+      font-size: 15px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .pdf-root .item-sku {
+      font-weight: 800;
+      font-size: 13px;
+      color: #0f172a;
+    }
+    .pdf-root .item-desc {
+      font-size: 11px;
+      color: #475569;
+      margin-top: 4px;
+      line-height: 1.3;
+    }
+    .pdf-root .cell-cust {
+      font-weight: 600;
+      color: #1e293b;
+    }
+    .pdf-root .notes-area {
+      padding: 16px 20px 20px 20px;
+    }
+    .pdf-root .existing-note {
+      font-size: 12px;
+      color: #1e293b;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 7px 10px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+    }
+    .pdf-root .write-line {
+      height: 28px;
+      border-bottom: 1px dashed #94a3b8;
+    }
+    .pdf-root .sign-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      margin-top: 22px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #334155;
+    }
+    .print-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    .print-btn {
+      background: #146b91;
+      color: #ffffff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    @media print {
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .print-toolbar { display: none !important; }
+      body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
+      .pdf-root .page { margin: 0 !important; box-shadow: none !important; }
+    }
+        `;
+
+        const monochromeStyles = `
+      .pdf-root, .pdf-root * { color:#000 !important; background-color:#fff !important; border-color:#000 !important; box-shadow:none !important; }
+      .pdf-root .card-head {background:#fff !important;color:#000 !important;border-bottom:2px solid #000 !important;}
+      .pdf-root .task-pill, .pdf-root .brand-badge {background:#fff !important;color:#000 !important;border:1px solid #000 !important;}
+      .pdf-root .page-count {background:#fff !important;color:#000 !important;}
+      .pdf-root .meta-value.location-print-value {font-family:Aptos,Arial,sans-serif;font-size:18pt !important;font-weight:800 !important;}
+      .pdf-root .list-page {width:100%;max-width:8.5in;box-sizing:border-box;margin:12px auto;padding:0.3in;background:white;}
+      .pdf-root .list-title {font-size:22pt;font-weight:800;border-bottom:2px solid #000;padding-bottom:8px;}
+      .pdf-root .list-subtitle {font-size:10pt;margin:8px 0 16px;}
+      .pdf-root .list-table {width:100%;border-collapse:collapse;table-layout:fixed;font-family:Aptos,Arial,sans-serif;font-size:9pt;}
+      .pdf-root .list-table th,.pdf-root .list-table td {border:1px solid #000;padding:7px 6px;vertical-align:top;text-align:left;overflow-wrap:anywhere;}
+      .pdf-root .list-table th {font-weight:800;background:#fff !important;color:#000 !important;}
+      .pdf-root .list-table .group-start td {border-top:2px solid #000;}
+      .pdf-root .list-table .list-location {font-size:13pt;font-weight:800;}
+      .pdf-root .list-table tr {break-inside:avoid;page-break-inside:avoid;}
+
+      .pdf-root .compact-stack{display:flex;flex-direction:column;gap:12px;}
+      .pdf-root .compact-card{display:flex;border:1.5px solid #000;break-inside:avoid;page-break-inside:avoid;background:white;}
+      .pdf-root .compact-objective{background:#000 !important;color:#fff !important;flex:0 0 46px;border-right:2px solid #000;display:flex;align-items:center;justify-content:center;overflow:hidden;}
+      .pdf-root .compact-objective span{color:#fff !important;writing-mode:vertical-rl;transform:rotate(180deg);font-size:13pt;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;}
+      .pdf-root .compact-body{flex:1;min-width:0;}
+      .pdf-root .compact-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 12px;border-bottom:2px solid #000;}
+      .pdf-root .compact-head small,.pdf-root .compact-meta small{display:block;font-size:8pt;font-weight:700;letter-spacing:.5px;}
+      .pdf-root .compact-head strong{display:block;font-size:17pt;}
+      .pdf-root .compact-right{display:flex;flex-direction:column;align-items:flex-end;gap:3px;min-width:125px;max-width:38%;}
+      .pdf-root .compact-barcode{width:145px;max-width:100%;text-align:right;}
+      .pdf-root .compact-barcode svg,.pdf-root .compact-barcode img{display:block;max-width:100%;height:auto;max-height:52px;margin-left:auto;}
+      .pdf-root .compact-flags{font-size:8pt;font-weight:800;text-align:right;}
+      .pdf-root .compact-meta{display:flex;gap:20px;padding:7px 12px;border-bottom:1px solid #000;}
+      .pdf-root .compact-meta>div{flex:1;}
+      .pdf-root .compact-meta strong{font-size:10pt;}
+      .pdf-root .compact-meta .compact-location{font-size:16pt;}
+      .pdf-root .compact-items{width:100%;border-collapse:collapse;font-size:9pt;table-layout:fixed;}
+      .pdf-root .compact-items th,.pdf-root .compact-items td{border:1px solid #000;padding:5px 7px;text-align:left;overflow-wrap:anywhere;vertical-align:top;}
+      .pdf-root .compact-items th{font-size:8pt;}
+      .pdf-root .compact-items th:first-child{width:40%;}
+      .pdf-root .compact-items th:nth-child(2){width:9%;}
+      .pdf-root .compact-item-barcode{display:flex;justify-content:flex-end;margin-top:4px;}
+      .pdf-root .compact-item-barcode svg,.pdf-root .compact-item-barcode img{display:block;max-width:145px;width:100%;height:auto;max-height:42px;}
+      .pdf-root .compact-notes{padding:7px 12px;font-size:9pt;line-height:1.5;}
+      @page {size:letter portrait;margin:0.35in;}
+      @media print {.pdf-root .list-page{margin:0;padding:0;max-width:none;} .pdf-root .page {width:100%;max-width:7.8in;} }
+      `;
+          const fullHtml = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Inventory Investigation - ${escapeHtml(safeName)}</title>
+  <style>
+    body { margin: 0; padding: 0; background: #e2e8f0; font-family: 'Inter', system-ui, sans-serif; }
+    .pdf-root .page { margin: 20px auto; box-shadow: 0 4px 20px rgba(0,0,0,0.12); }
+    ${printStyles}
+    ${monochromeStyles}
+  </style>
+</head>
+<body>
+  <div class="print-toolbar">
+    <span><strong>Inventory Investigation</strong> &bull; ${escapeHtml(prepared)} (${total} plate${total === 1 ? '' : 's'}) &bull; ${printLayout === 'list' ? 'List' : 'Cards'}</span>
+    <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+  </div>
+  <div class="pdf-root">${printLayout === 'list' ? listHtml : pagesHtml}</div>
+</body>
+</html>`;
+
+        const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        // Open a preview immediately when permitted, otherwise offer a real downloadable HTML file.
+        const preview = window.open(url, '_blank');
+
+        closeSettings();
+        showToast(preview ? 'Print preview opened. Use Print / Save as PDF there.' : 'Popup blocked. Use the printable sheet download link.', preview ? 'success' : 'warning');
+      }
+
+      function exportCsv() {
+        const filtered = getExportGroups();
+        if (!filtered.length) {
+          showToast('No plate groups to export for this assignee.', 'error');
+          return;
+        }
+        const rows = [['Plate', 'Objective', 'Status', 'Location', 'Owner', 'Action', 'Notes', 'Item', 'Description', 'Qty', 'Lot', 'Customer']];
+        filtered.forEach(g => {
+          g.entries.forEach(e => {
+            rows.push([
+              formatPlateSN(g.plate), g.type, g.status, g.location, g.owner, g.action, g.notes,
+              e.item, e.desc, e.qty, e.lot, e.customer
+            ]);
+          });
+        });
+        const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'inventory_workbench_export.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('CSV exported.', 'success');
+      }
+
+              // Group by FROM PLATE, not the destination License Plate. Classification is based on signs.
+        function normalizeHeader(key) { return String(key).toLowerCase().replace(/[^a-z0-9]/g, ''); }
+        function field(row, names) {
+          const wanted = new Set(names.map(normalizeHeader));
+          for (const [key, value] of Object.entries(row)) {
+            if (wanted.has(normalizeHeader(key)) && value !== null && String(value).trim() !== '') return String(value).trim();
+          }
+          return '';
+        }
+        function quantity(raw) {
+          const n = Number(String(raw ?? '').replace(/,/g, '').trim());
+          return Number.isFinite(n) ? n : 0;
+        }
+        function classify(entries) {
+          const positive = entries.some(e => quantity(e.qty) > 0);
+          const negative = entries.some(e => quantity(e.qty) < 0);
+          return positive && negative ? 'Changed' : positive ? 'Missing' : negative ? 'Addition' : 'Review';
+        }
+        function lotDifference(g) {
+          if (classify(g.entries) !== 'Changed') return false;
+          const plus=g.entries.filter(e=>quantity(e.qty)>0);
+          const minus=g.entries.filter(e=>quantity(e.qty)<0);
+          // For a two-entry +/- change, compare the two lots directly.
+          // For larger groups, compare +/- records of the same item to avoid unrelated lot matches.
+          return plus.some(a=>minus.some(b=>{
+            const sameItem=String(a.item||'').trim()===String(b.item||'').trim();
+            if(g.entries.length!==2 && !sameItem)return false;
+            const la=String(a.lot||'').trim(),lb=String(b.lot||'').trim();
+            return la!=='' && lb!=='' && la!==lb;
+          }));
+        }
+        function isMultiplate(g) { return /^ZNC/i.test(String(g.plate || '').trim()); }
+        function parseCSV(text) {
+          const records = []; let row = [], value = '', quoted = false;
+          for (let i=0; i<text.length; i++) {
+            const c = text[i];
+            if (c === '"') { if (quoted && text[i+1] === '"') { value += '"'; i++; } else quoted = !quoted; }
+            else if (c === ',' && !quoted) { row.push(value); value = ''; }
+            else if ((c === '\n' || c === '\r') && !quoted) {
+              if (c === '\r' && text[i+1] === '\n') i++;
+              row.push(value); if (row.some(v=>v.trim())) records.push(row); row=[]; value='';
+            } else value += c;
+          }
+          row.push(value); if (row.some(v=>v.trim())) records.push(row);
+          if (!records.length) return [];
+          const headers = records.shift().map(v=>v.trim().replace(/^\uFEFF/,''));
+          return records.map(r=>Object.fromEntries(headers.map((h,i)=>[h,r[i]||''])));
+        }
+        function importRows(json) {
+          if (!json.length) throw new Error('No data rows found.');
+          const existing = new Map(state.groups.map(g=>[String(g.plate),g]));
+          const map = new Map();
+          json.forEach((row,i)=>{
+            const from = field(row,['From Plate','From License Plate','From LP','From LPN']);
+            const fallback = field(row,['License Plate','Master Pallet Label','Plate','LPN']);
+            const plate = from || fallback || `ROW-${i+1}`;
+            if (!map.has(plate)) {
+              const old=existing.get(plate);
+              map.set(plate,{id:old?.id||`plate-${i}-${Date.now()}`,plate,type:'Review',
+                location:old?.location||field(row,['Last Known Location','Location','Bin'])||'',
+                status:old?.status||'Open',owner:old?.owner||'',action:old?.action||'',notes:old?.notes||'',entries:[]});
+            }
+            const rawQty=field(row,['Quantity','Qty']);
+            map.get(plate).entries.push({
+              item:field(row,['Item','Item Number','SKU']),
+              desc:field(row,['Item Description','Description','Desc']),
+              qty:quantity(rawQty),
+              lot:field(row,['Lot #','Lot Number','Lot','Lot No']),
+              customer:field(row,['Customer','Customer Name']),
+              masterPallet:field(row,['Master Pallet Label','Master Pallet','Master Pallet Number','Master Pallet ID'])
+            });
+          });
+          state.groups=[...map.values()].map(g=>({...g,type:classify(g.entries)}));
+          saveState();render();closeSettings();
+          showToast(`Imported ${state.groups.length} From Plate group(s).`,'success');
+        }
+        function handleFileImport(file) {
+          if (!file) return;
+          const isCsv=/\.csv$/i.test(file.name);
+          const reader=new FileReader();
+          reader.onerror=()=>showToast('Could not read the selected file.','error');
+          reader.onload=(evt)=>{
+            try {
+              if (isCsv) importRows(parseCSV(String(evt.target.result)));
+              else {
+                if (typeof XLSX==='undefined') throw new Error('Excel reader unavailable. Connect to the internet or save the file as CSV.');
+                const wb=XLSX.read(evt.target.result,{type:'array'});
+                const ws=wb.Sheets[wb.SheetNames[0]];
+                importRows(XLSX.utils.sheet_to_json(ws,{defval:'',raw:false}));
+              }
+            } catch(err) { console.error(err);showToast(err.message||'Import failed.','error');el.message.textContent=err.message||'Import failed.'; }
+          };
+          if(isCsv) reader.readAsText(file); else reader.readAsArrayBuffer(file);
+        }
+// Event Listeners
+      el.toolbarToggleBtn.addEventListener('click', () => {
+        const isHidden = el.toolbarBody.classList.toggle('hidden');
+        el.toolbarToggleBtn.setAttribute('aria-expanded', String(!isHidden));
+        el.toolbarToggleLabel.textContent = isHidden ? 'Show' : 'Hide';
+        el.toolbarToggleIcon.classList.toggle('rotate-180', isHidden);
+      });
+
+      ['viewMode','sortBy','sortOrder'].forEach(id=>document.getElementById(id).addEventListener('change',render));
+      el.search.addEventListener('input', render);
+      el.type.addEventListener('change', render);
+      el.filter.addEventListener('change', render);
+      document.getElementById('assigneeFilter').addEventListener('change',render);
+      el.completed.addEventListener('click', () => {
+        state.hideResolved = !state.hideResolved;
+        saveState();
+        render();
+      });
+
+      el.assignAllBtn.addEventListener('click', () => {
+        const owner = (el.bulkOwner.value || '').trim();
+        const filtered = getFilteredGroups();
+        if (!filtered.length) {
+          showToast('No cards in the current view to assign.', 'error');
+          return;
+        }
+        filtered.forEach(g => {
+          if(g.status!=='Resolved') g.owner = owner;
+        });
+        saveState();
+        render();
+        showToast(
+          owner
+            ? `Assigned ${owner} to ${filtered.length} card(s).`
+            : `Cleared assignment on ${filtered.length} card(s).`,
+          'success'
+        );
+      });
+
+      function addAssigneeFromInput() {
+        const name = (el.newAssigneeInput.value || '').trim();
+        if (!name) {
+          showToast('Enter an assignee name.', 'error');
+          el.newAssigneeInput.focus();
+          return;
+        }
+        const owners = getManagedAssignees();
+        if (owners.some(n => n.toLowerCase() === name.toLowerCase())) {
+          showToast(`${name} is already in the list.`, 'error');
+          return;
+        }
+        owners.push(name);
+        state.assignees = owners.sort();
+        el.newAssigneeInput.value = '';
+        saveState();
+        updateOwnerSuggestions();
+        showToast(`Added ${name}.`, 'success');
+      }
+
+      el.addAssigneeBtn.addEventListener('click', addAssigneeFromInput);
+      el.newAssigneeInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addAssigneeFromInput();
+        }
+      });
+
+      el.assigneeManagerList.addEventListener('click', (e) => {
+        const delBtn = e.target.closest('[data-delete-assignee]');
+        if (!delBtn) return;
+        const name = delBtn.getAttribute('data-delete-assignee');
+        state.assignees = getManagedAssignees().filter(n => n !== name);
+        state.groups.forEach(g => {
+          if ((g.owner || '').trim() === name) g.owner = '';
+        });
+        if (state.preparedFor === name) state.preparedFor = '';
+        saveState();
+        render();
+        showToast(`Removed ${name}.`, 'info');
+      });
+
+      el.settingsBtn.addEventListener('click', openSettings);
+      el.settingsCloseBtn.addEventListener('click', closeSettings);
+      el.settingsPanel.addEventListener('click', (e) => {
+        if (e.target === el.settingsPanel) closeSettings();
+      });
+
+      document.querySelectorAll('[data-settings-tab]').forEach(tabBtn => {
+        tabBtn.addEventListener('click', () => {
+          const target = tabBtn.getAttribute('data-settings-tab');
+          document.querySelectorAll('[data-settings-tab]').forEach(btn => {
+            const active = btn.getAttribute('data-settings-tab') === target;
+            btn.classList.toggle('bg-white', active);
+            btn.classList.toggle('text-slate-900', active);
+            btn.classList.toggle('shadow-sm', active);
+            btn.classList.toggle('text-slate-600', !active);
+          });
+          document.querySelectorAll('[data-settings-pane]').forEach(pane => {
+            pane.classList.toggle('hidden', pane.getAttribute('data-settings-pane') !== target);
+          });
+        });
+      });
+
+      el.fullscreenBtn.addEventListener('click', toggleFullscreen);
+      document.addEventListener('fullscreenchange', updateFullscreenIcon);
+
+      el.hcToggle.addEventListener('change', (e) => {
+        state.highContrast = e.target.checked;
+        saveState();
+        render();
+      });
+
+      el.preparedFor.addEventListener('change', (e) => {
+        state.preparedFor = e.target.value;
+        saveState();
+      });
+
+      el.loadSampleBtn.addEventListener('click', () => {
+        state.groups = SAMPLE_GROUPS.map(g => ({ ...g, type: classify(g.entries), entries: g.entries.map(e => ({ ...e })) }));
+        saveState();
+        render();
+        closeSettings();
+        showToast('Sample data loaded.', 'success');
+      });
+
+      el.clearDataBtn.addEventListener('click', () => {
+        state.groups = [];
+        saveState();
+        render();
+        closeSettings();
+        showToast('All data cleared.', 'info');
+      });
+
+      el.fileInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (file) handleFileImport(file);
+        e.target.value = '';
+      });
+
+      el.exportWordBtn.addEventListener('click', exportWordCards);
+      document.getElementById('quickPrintBtn').addEventListener('click', exportWordCards);
+      el.exportCsvBtn.addEventListener('click', exportCsv);
+
+      el.ownerPickerClose.addEventListener('click', closeOwnerPicker);
+      el.ownerPickerModal.addEventListener('click', (e) => {
+        if (e.target === el.ownerPickerModal) closeOwnerPicker();
+      });
+      el.ownerPickerList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pick-owner]');
+        if (!btn) return;
+        const nextVal = btn.getAttribute('data-pick-owner') || '';
+
+        if (activeSelectId) {
+          const sel = document.getElementById(activeSelectId);
+          if (sel) {
+            sel.value = nextVal;
+            syncSelectLabel(activeSelectId);
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          closeOwnerPicker();
+          return;
+        }
+
+        if (!ownerPickerGroupId) return;
+        const g = state.groups.find(item => item.id === ownerPickerGroupId);
+        if (!g) return;
+        g.owner = g.status==='Resolved' ? '' : nextVal.trim();
+        saveState();
+        render();
+        closeOwnerPicker();
+        showToast(
+          g.owner
+            ? `Assigned ${g.owner} to ${formatPlateSN(g.plate)}.`
+            : `Cleared assignment on ${formatPlateSN(g.plate)}.`,
+          'success'
+        );
+      });
+
+      document.querySelectorAll('[data-select-trigger]').forEach(trigger => {
+        trigger.addEventListener('click', (e) => {
+          e.preventDefault();
+          const selectId = trigger.getAttribute('data-select-trigger');
+          const titles = {
+            type: 'Objective',
+            filter: 'Status',
+            bulkOwner: 'Assign All Shown',
+            preparedFor: 'Export for Assignee'
+          };
+          openSelectPicker(selectId, titles[selectId] || 'Select');
+        });
+      });
+
+      [el.cards,document.getElementById('listView')].forEach(container=>container.addEventListener('click', (e) => {
+        const ownerBtn = e.target.closest('[data-owner-trigger]');
+        if (ownerBtn) {
+          openOwnerPicker(ownerBtn.getAttribute('data-owner-trigger'));
+          return;
+        }
+
+        const locBtn = e.target.closest('[data-edit-location]');
+        if (locBtn) {
+          const id = locBtn.getAttribute('data-edit-location');
+          const g = state.groups.find(item => item.id === id);
+          if (!g) return;
+
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.value = g.location || '';
+          input.placeholder = 'e.g. Aisle 4 - Bin B2';
+          input.className = 'px-2 py-0.5 border border-teal-500 rounded text-xs text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 flex-1 min-w-[120px]';
+
+          let done = false;
+          const finish = (save) => {
+            if (done) return;
+            done = true;
+            if (save) {
+              const nextLoc = input.value.trim();
+              if (nextLoc !== (g.location || '')) {
+                g.location = nextLoc;
+                saveState();
+                showToast(`Location updated for ${formatPlateSN(g.plate)}.`, 'success');
+              }
+            }
+            render();
+          };
+
+          input.addEventListener('keydown', (ke) => {
+            if (ke.key === 'Enter') {
+              ke.preventDefault();
+              finish(true);
+            } else if (ke.key === 'Escape') {
+              ke.preventDefault();
+              finish(false);
+            }
+          });
+          input.addEventListener('blur', () => finish(true));
+
+          locBtn.replaceWith(input);
+          input.focus();
+          input.select();
+          return;
+        }
+
+        const resolveBtn = e.target.closest('[data-quick-resolve]');
+        if (resolveBtn) {
+          const g = state.groups.find(item => item.id === resolveBtn.getAttribute('data-quick-resolve'));
+          if (g && g.status !== 'Resolved') {
+            g.status = 'Resolved';
+            g.owner = '';
+            saveState();
+            render();
+            showToast(`Resolved ${formatPlateSN(g.plate)} and cleared assignment.`, 'success');
+          }
+          return;
+        }
+        const btn = e.target.closest('[data-investigate]');
+        if (btn) openDrawer(btn.getAttribute('data-investigate'));
+      }));
+
+      el.drawerClose.addEventListener('click', closeDrawer);
+      el.dCancel.addEventListener('click', closeDrawer);
+      el.drawerBackdrop.addEventListener('click', (e) => {
+        if (e.target === el.drawerBackdrop) closeDrawer();
+      });
+
+      async function copyLot(text,label='Lot') {
+        let ok=false;
+        try { if(navigator.clipboard && window.isSecureContext){await navigator.clipboard.writeText(text);ok=true;} } catch(err){}
+        if(!ok){
+          const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.focus();ta.select();
+          try{ok=document.execCommand('copy');}catch(err){}ta.remove();
+        }
+        showToast(ok?label+' copied: '+text:'Copy blocked. Select and copy the lot manually.',ok?'success':'error');
+      }
+      document.getElementById('listView').addEventListener('click', (e) => {
+        const resolveBtn = e.target.closest('[data-quick-resolve]');
+        if (resolveBtn) {
+          const g = state.groups.find(item => item.id === resolveBtn.getAttribute('data-quick-resolve'));
+          if (g && g.status !== 'Resolved') {
+            g.status = 'Resolved'; g.owner = ''; saveState(); render();
+            showToast(`Resolved ${formatPlateSN(g.plate)} and cleared assignment.`, 'success');
+          }
+          return;
+        }
+        const investigateBtn = e.target.closest('[data-investigate]');
+        if (investigateBtn) openDrawer(investigateBtn.getAttribute('data-investigate'));
+      });
+      el.cards.addEventListener('click', (e)=>{
+        const btn=e.target.closest('[data-copy-lot]');if(!btn)return;
+        e.preventDefault();e.stopPropagation();copyLot(btn.getAttribute('data-copy-lot'),btn.getAttribute('data-copy-label')||'Lot');
+      },true);
+      el.drawerHeader.addEventListener('click', e => { const b=e.target.closest('[data-copy-lot]'); if(b){e.preventDefault();copyLot(b.getAttribute('data-copy-lot'),'From Plate');} });
+      el.drawerEntries.addEventListener('click', (e) => {
+        const button = e.target.closest('button[data-copy-text]');
+        if (!button) return;
+        e.preventDefault();
+        e.stopPropagation();
+        copyLot(button.getAttribute('data-copy-text'), button.getAttribute('aria-label')?.replace(/^Copy /, '') || 'Value');
+      });
+
+      el.drawerForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const g = state.groups.find(item => item.id === activeGroupId);
+        if (!g) return;
+        g.status = el.dStatus.value;
+        if(g.status==='Resolved') g.owner='';
+        g.location = el.dLocation.value.trim();
+        g.owner = g.status==='Resolved' ? '' : el.dOwner.value.trim();
+        g.action = el.dAction.value.trim();
+        g.notes = el.dNotes.value.trim();
+        saveState();
+        render();
+        closeDrawer();
+        showToast(`Saved ${formatPlateSN(g.plate)}.`, 'success');
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (!el.ownerPickerModal.classList.contains('hidden')) closeOwnerPicker();
+          if (!el.settingsPanel.classList.contains('hidden')) closeSettings();
+          if (!el.drawerBackdrop.classList.contains('hidden')) closeDrawer();
+        }
+      });
+
+      // Boot
+      loadState();
+      render();
+    })();
+  </script>
+
+<script>if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("./sw.js").catch(console.warn);</script></body>
+</html>
