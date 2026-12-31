@@ -1,4 +1,4 @@
-const CACHE = 'inventory-investigation-v8-options-clean';
+const CACHE = 'inventory-investigation-v9-options-clean';
 const CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)).then(() => self.skipWaiting()));
