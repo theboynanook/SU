@@ -388,7 +388,9 @@
             <input id="fileInput" type="file" accept=".xlsx,.xls,.csv" class="hidden">
           </label>
           <div class="flex flex-col gap-2 pt-1">
-            <button id="loadSampleBtn" type="button" class="hc-btn-secondary px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition cursor-pointer">
+            <button id="saveDataBtn" type="button" class="hc-btn px-3 py-2.5 rounded-xl text-xs font-bold text-white" style="background:#146b91">💾 Save My Data (JSON backup)</button>
+              <label class="hc-btn-secondary px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-100 border border-slate-300 text-center cursor-pointer">Restore Saved Data <input id="restoreDataInput" type="file" accept=".json,application/json" class="hidden"></label>
+              <button id="loadSampleBtn" type="button" class="hc-btn-secondary px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition cursor-pointer">
               Load sample data
             </button>
             <button id="clearDataBtn" type="button" class="hc-btn-secondary px-3 py-2.5 rounded-xl text-xs font-bold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 transition cursor-pointer">
@@ -747,7 +749,31 @@
         }
       }
 
-      function getManagedAssignees() {
+              function saveDataBackup() {
+          const backup = {format:'inventory-investigation-backup',version:1,createdAt:new Date().toISOString(),state:state};
+          const blob = new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
+          const url=URL.createObjectURL(blob);
+          const a=document.createElement('a'); a.href=url;
+          a.download='Inventory_Investigation_Backup_'+new Date().toISOString().slice(0,10)+'.json';
+          document.body.appendChild(a);a.click();a.remove();
+          setTimeout(()=>URL.revokeObjectURL(url),60000);
+          showToast('Backup download requested. Check your Downloads folder.','success');
+        }
+        async function restoreDataBackup(file) {
+          if (!file) return;
+          try {
+            if(file.size>25*1024*1024) throw new Error('Backup exceeds 25 MB.');
+            const parsed=JSON.parse(await file.text());
+            if(parsed.format!=='inventory-investigation-backup'||parsed.version!==1||!parsed.state||!Array.isArray(parsed.state.groups)||!Array.isArray(parsed.state.assignees)) throw new Error('Not a compatible inventory backup.');
+            if(!parsed.state.groups.every(g=>g&&typeof g==='object'&&Array.isArray(g.entries))) throw new Error('Backup contains invalid inventory groups.');
+            if(!confirm('Restore this backup? This will replace your current inventory and investigation edits.')) return;
+            state={...state,...parsed.state};
+            state.groups.forEach(g=>{g.type=classify(g.entries);if(g.status==='Resolved')g.owner='';});
+            saveState();render();closeSettings();
+            showToast('Inventory and investigation work restored.','success');
+          }catch(err){showToast(err.message||'Could not restore backup.','error');}
+        }
+function getManagedAssignees() {
         const fromList = Array.isArray(state.assignees) ? state.assignees : [];
         const fromGroups = state.groups.map(g => (g.owner || '').trim()).filter(Boolean);
         return [...new Set([...fromList.map(n => String(n).trim()).filter(Boolean), ...fromGroups])].sort();
@@ -1917,7 +1943,9 @@ function updateOwnerSuggestions() {
         saveState();
       });
 
-      el.loadSampleBtn.addEventListener('click', () => {
+              document.getElementById('saveDataBtn').addEventListener('click',saveDataBackup);
+        document.getElementById('restoreDataInput').addEventListener('change',e=>{const file=e.target.files?.[0];restoreDataBackup(file);e.target.value='';});
+el.loadSampleBtn.addEventListener('click', () => {
         state.groups = SAMPLE_GROUPS.map(g => ({ ...g, type: classify(g.entries), entries: g.entries.map(e => ({ ...e })) }));
         saveState();
         render();
@@ -2130,5 +2158,15 @@ function updateOwnerSuggestions() {
     })();
   </script>
 
-<script>if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("./sw.js").catch(console.warn);</script></body>
+<script>
+// Service workers are unavailable in sandboxed previews and local files.
+try {
+  if ((location.protocol === 'https:' || location.hostname === 'localhost') &&
+      'serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Service worker registration skipped:', err));
+  }
+} catch (err) {
+  console.warn('Service worker unavailable in this environment:', err);
+}
+</script></body>
 </html>
